@@ -1,0 +1,42 @@
+"""All settings in one place. Values come from environment variables (or backend/.env)."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Secrets: set by Jomari in Render and in backend/.env (never committed)
+    gemini_api_key: str = ""
+    database_url: str = ""
+
+    # Models (check the Gemini docs for current free-tier IDs)
+    answer_model: str = "gemini-2.5-flash"
+    embed_model: str = "gemini-embedding-001"
+    embed_dim: int = 768
+
+    cookie_secure: bool = True
+
+    # Upload limits
+    max_pdf_bytes: int = 5_000_000
+    max_pages: int = 50
+    max_docs: int = 3
+
+    # Daily limits
+    ws_questions: int = 30
+    ws_uploads: int = 10
+    ip_questions: int = 60
+    ip_uploads: int = 20
+    site_questions: int = 400
+    site_embed_calls: int = 3000
+
+    # Retrieval
+    top_k: int = 6
+    refuse_distance: float = 0.6
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
