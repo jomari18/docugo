@@ -1,6 +1,6 @@
-# DocuAsk — Design
+# DocuGo — Design
 
-Date: 2026-12-02 · Owner: Jomari Candido · Status: draft for approval
+Date: 2026-12-02 · Owner: Jomari Candido · Status: APPROVED by Jomari 2026-12-02
 
 ## 1. Intent and why
 
@@ -60,7 +60,7 @@ Jomari is a 2026 BS Computer Science graduate moving from full-stack web work to
 - **Secrets:** Jomari enters the Gemini key and the database URL himself, in Render's environment and his local `.env`. The repo only has `.env.example`.
 - **Deploys:**
   - Every push, deploy and production SQL needs Jomari's explicit "go".
-  - Pushes go to a new public GitHub repo, `jomari18/docuask`.
+  - Pushes go to a new public GitHub repo, `jomari18/docugo`.
   - No Claude co-author trailers in commits.
 - **Time:** ship v1 fast; a few days at most.
 - **Design:** UI designed in Figma first using the connected Figma account, then implemented.
@@ -221,9 +221,9 @@ When a limit is hit, the user sees a friendly message.
 - **Supabase project setup** (including enabling `pg_cron` and `vector`) is done by Jomari in the dashboard of whichever account has a free slot. Schema SQL is applied only with his OK.
 
 ## 5.13 Jomari's answers (2026-12-02)
-- **Gemini key:** DocuAsk gets a **new key in a new Google AI Studio project**, so its quota is separate from ResuMatch. Jomari creates it and enters it himself. Site-wide caps are sized to that project's free quota.
-- **Privacy honesty:** the upload area shows: *"Don't upload sensitive documents. Text is processed by Google Gemini (free tier)."* The README states the same, and the 24-hour deletion claim covers only DocuAsk's own storage.
-- **Portfolio placement:** DocuAsk goes on the portfolio site **right after ResuMatch**, and in the AI section of the SE/AI résumé. Updating `jomari18/portfolio` and the résumé is the final task of the plan, pushed only on Jomari's "go".
+- **Gemini key:** DocuGo gets a **new key in a new Google AI Studio project**, so its quota is separate from ResuMatch. Jomari creates it and enters it himself. Site-wide caps are sized to that project's free quota.
+- **Privacy honesty:** the upload area shows: *"Don't upload sensitive documents. Text is processed by Google Gemini (free tier)."* The README states the same, and the 24-hour deletion claim covers only DocuGo's own storage.
+- **Portfolio placement:** DocuGo goes on the portfolio site **right after ResuMatch**, and in the AI section of the SE/AI résumé. Updating `jomari18/portfolio` and the résumé is the final task of the plan, pushed only on Jomari's "go".
 
 ## 6. Left to the builder
 - Exact chunk size and overlap, top-k (about 5–8), and the refusal distance threshold (tune with the eval).
@@ -231,4 +231,4 @@ When a limit is hit, the user sees a friendly message.
 - Database schema details: tables for documents, chunks with a `vector(768)` column and an index, and rate limits.
 - Exact system prompt wording.
 - Exact UI layout and copy, within 5.8 and the Figma design.
-- The name "DocuAsk" is a working title (Claude's call). Jomari may rename it.
+- Name chosen by Jomari: "DocuGo".
