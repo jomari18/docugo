@@ -19,7 +19,13 @@ def test_ai_errors_are_logged(caplog):
     def boom():
         raise AIError("503 UNAVAILABLE model busy")
 
-    with caplog.at_level(logging.WARNING, logger="docugo"):
-        res = TestClient(app).get("/api/_boom")
+    from app.config import get_settings
+
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
+    try:
+        with caplog.at_level(logging.WARNING, logger="docugo"):
+            res = TestClient(app).get("/api/_boom")
+    finally:
+        app.dependency_overrides.clear()
     assert res.status_code == 502
     assert "503 UNAVAILABLE model busy" in caplog.text

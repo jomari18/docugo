@@ -33,7 +33,7 @@ def make_client(db, sample_doc):
     created = []
 
     def _make(provider=None, **overrides):
-        settings = Settings(**{"cookie_secure": False, "refuse_distance": 2.0, **overrides})
+        settings = Settings(_env_file=None, **{"cookie_secure": False, "refuse_distance": 2.0, **overrides})
         app.dependency_overrides[get_settings] = lambda: settings
         app.dependency_overrides[get_provider] = lambda: provider or FakeProvider()
         app.dependency_overrides[get_conn] = lambda: db
