@@ -2,12 +2,28 @@
 
 import { useState } from "react";
 
-import type { Answer } from "@/lib/api";
+import type { Answer, Citation } from "@/lib/api";
 
 type Props = { question: string; answer: Answer };
 
+type PageGroup = { key: string; documentName: string; page: number; quotes: string[] };
+
+/** One chip per document page; a page can have several supporting quotes. */
+function groupByPage(citations: Citation[]): PageGroup[] {
+  const groups = new Map<string, PageGroup>();
+  for (const c of citations) {
+    const key = `${c.document_id}:${c.page}`;
+    const group = groups.get(key) ?? { key, documentName: c.document_name, page: c.page, quotes: [] };
+    if (!group.quotes.includes(c.quote)) group.quotes.push(c.quote);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
 export function AnswerCard({ question, answer }: Props) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = groupByPage(answer.citations);
+  const openGroup = groups.find((g) => g.key === open);
 
   return (
     <article
@@ -33,26 +49,30 @@ export function AnswerCard({ question, answer }: Props) {
         )}
         <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{answer.answer}</p>
 
-        {answer.citations.length > 0 && (
+        {groups.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {answer.citations.map((c, i) => (
+            {groups.map((g) => (
               <button
-                key={`${c.document_id}-${c.page}-${i}`}
+                key={g.key}
                 type="button"
-                aria-expanded={open === i}
-                onClick={() => setOpen(open === i ? null : i)}
+                aria-expanded={open === g.key}
+                onClick={() => setOpen(open === g.key ? null : g.key)}
                 className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-soft transition hover:bg-primary/20"
               >
-                📄 {c.document_name} · p. {c.page}
+                📄 {g.documentName} · p. {g.page}
               </button>
             ))}
           </div>
         )}
 
-        {open !== null && answer.citations[open] && (
-          <blockquote className="mt-3 border-l-2 border-accent pl-3 text-sm italic text-muted">
-            “{answer.citations[open].quote}”
-          </blockquote>
+        {openGroup && (
+          <div className="mt-3 space-y-2">
+            {openGroup.quotes.map((quote) => (
+              <blockquote key={quote} className="border-l-2 border-accent pl-3 text-sm italic text-muted">
+                “{quote}”
+              </blockquote>
+            ))}
+          </div>
         )}
       </div>
     </article>

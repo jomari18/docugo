@@ -42,3 +42,8 @@ def test_schema_requires_all_fields():
     assert set(ANSWER_SCHEMA["required"]) == {"answer", "refused", "citations"}
     item = ANSWER_SCHEMA["properties"]["citations"]["items"]
     assert set(item["required"]) == {"excerpt_id", "quote"}
+
+
+def test_system_prompt_pins_english_for_english_questions():
+    text = SYSTEM_PROMPT.lower()
+    assert "if the question is in english, answer in english" in text

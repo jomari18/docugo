@@ -38,3 +38,27 @@ describe("AnswerCard", () => {
     expect(screen.getByText(/paid at the cashier/)).toBeInTheDocument();
   });
 });
+
+describe("AnswerCard grouping", () => {
+  it("shows one chip per page and lists every quote for that page", async () => {
+    render(
+      <AnswerCard
+        question="Feedback?"
+        answer={{
+          answer: "Email or call.",
+          refused: false,
+          citations: [
+            { document_id: "d1", document_name: "Charter.pdf", page: 248, quote: "send an email" },
+            { document_id: "d1", document_name: "Charter.pdf", page: 248, quote: "call telephone number" },
+            { document_id: "d1", document_name: "Charter.pdf", page: 6, quote: "peace and order" },
+          ],
+        }}
+      />,
+    );
+    const chips = screen.getAllByRole("button", { name: /Charter\.pdf · p\. \d+/ });
+    expect(chips).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: /p\. 248/ }));
+    expect(screen.getByText(/send an email/)).toBeInTheDocument();
+    expect(screen.getByText(/call telephone number/)).toBeInTheDocument();
+  });
+});
