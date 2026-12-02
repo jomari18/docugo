@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +36,12 @@ class Settings(BaseSettings):
     ip_uploads: int = 20
     site_questions: int = 400
     site_embed_calls: int = 3000
+
+    @field_validator("gemini_api_key", "database_url", mode="before")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        # Pasting into dashboards often adds a space or newline; trim it.
+        return value.strip() if isinstance(value, str) else value
 
     # Retrieval
     top_k: int = 6

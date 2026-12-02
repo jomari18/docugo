@@ -1,5 +1,6 @@
 """HTTP routes. Each route is thin: it collects inputs and calls a service."""
 
+import logging
 from collections.abc import Iterator
 
 import psycopg
@@ -17,6 +18,7 @@ from app.services import InvalidRequest, ask_question, ingest_pdf
 from app.workspace import client_ip, safe_name, workspace_id
 
 AI_BUSY = "The AI service is busy. Please try again."
+log = logging.getLogger("docugo")
 
 app = FastAPI(title="DocuGo API")
 
@@ -42,7 +44,8 @@ def _limited(_: Request, __: Exception) -> JSONResponse:
 
 
 @app.exception_handler(AIError)
-def _ai_failed(_: Request, __: Exception) -> JSONResponse:
+def _ai_failed(_: Request, exc: Exception) -> JSONResponse:
+    log.warning("AI error: %s", str(exc)[:300])  # Gemini's message never contains our key
     return _error(502, AI_BUSY)
 
 
