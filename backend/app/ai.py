@@ -61,7 +61,19 @@ class GeminiProvider:
         return vectors
 
     def answer(self, question: str, excerpts: list[Excerpt]) -> RawAnswer:
-        model = self.settings.answer_model
+        """Try the main model; if Gemini is busy or fails, try the fallback model once."""
+        models = [self.settings.answer_model]
+        if self.settings.answer_fallback_model not in models:
+            models.append(self.settings.answer_fallback_model)
+        last_error: Exception | None = None
+        for model in models:
+            try:
+                return self._answer_with(model, question, excerpts)
+            except AIError as exc:
+                last_error = exc
+        raise AIError(str(last_error))
+
+    def _answer_with(self, model: str, question: str, excerpts: list[Excerpt]) -> RawAnswer:
         level = (
             types.ThinkingLevel.MINIMAL
             if model in MINIMAL_THINKING_MODELS

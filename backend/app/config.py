@@ -13,7 +13,8 @@ class Settings(BaseSettings):
     database_url: str = ""
 
     # Models (check the Gemini docs for current free-tier IDs)
-    answer_model: str = "gemini-3.6-flash"
+    answer_model: str = "gemini-3.5-flash-lite"
+    answer_fallback_model: str = "gemini-3.6-flash"  # tried if the first is busy
     embed_model: str = "gemini-embedding-001"
     embed_dim: int = 768
 
