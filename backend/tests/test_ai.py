@@ -109,3 +109,17 @@ def test_embed_gives_up_after_three_rate_limits(monkeypatch):
     with pytest.raises(AIError):
         p.embed(["a"], "query")
     assert fake.calls == 3
+
+
+def test_impatient_embed_fails_fast_without_sleeping(monkeypatch):
+    from app import ai
+    from app.config import Settings
+
+    slept = []
+    monkeypatch.setattr(ai.time, "sleep", lambda s: slept.append(s))
+    p = GeminiProvider(Settings(gemini_api_key="x"), patient=False)
+    fake = _RateLimitedEmbed(10)
+    p.client = type("C", (), {"models": fake})()
+    with pytest.raises(AIError):
+        p.embed(["a"], "query")
+    assert fake.calls == 1 and slept == []

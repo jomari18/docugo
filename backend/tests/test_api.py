@@ -158,3 +158,50 @@ def test_expired_cookie_workspace(make_client):
     fresh = make_client()
     docs = fresh.get("/api/documents").json()["documents"]
     assert [d["is_sample"] for d in docs] == [True]
+
+
+def test_rejected_upload_does_not_use_quota(make_client, db):
+    client = make_client()
+    res = _upload(client, data=(FIX / "scanned.pdf").read_bytes(), name="scan.pdf")
+    assert res.status_code == 400
+    assert _counter(db, "ws:u:") == 0
+    assert _counter(db, "ip:u:") == 0
+
+
+def test_pool_timeout_is_friendly_503(make_client):
+    from psycopg_pool import PoolTimeout
+
+    @app.get("/api/_pool_boom")
+    def boom():
+        raise PoolTimeout("couldn't get a connection")
+
+    client = make_client()
+    res = client.get("/api/_pool_boom")
+    assert res.status_code == 503
+    assert res.json()["detail"] == "DocuGo is busy right now. Please try again in a moment."
+
+
+def _signed(secret: str) -> str:
+    import jwt
+
+    return jwt.encode({"iss": "netlify", "site_url": "https://docugo.netlify.app"}, secret, algorithm="HS256")
+
+
+def test_proxy_signature_required_when_configured(make_client):
+    client = make_client(proxy_secret="s3cret-value-for-tests-only-0123456789")
+    assert client.get("/api/documents").status_code == 403
+    assert client.get("/api/health").status_code == 200
+    bad = client.get("/api/documents", headers={"x-nf-sign": _signed("wrong-secret-0123456789abcdef-padding-xx")})
+    assert bad.status_code == 403
+    ok = client.get(
+        "/api/documents",
+        headers={"x-nf-sign": _signed("s3cret-value-for-tests-only-0123456789")},
+    )
+    assert ok.status_code == 200
+
+
+def test_ip_header_ignored_without_signature(make_client, db):
+    client = make_client()
+    client.post("/api/ask", json={"question": "first question"},
+                headers={"x-nf-client-connection-ip": "1.2.3.4"})
+    assert _counter(db, "ip:q:1.2.3.4") == 0

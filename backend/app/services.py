@@ -3,7 +3,7 @@
 import psycopg
 
 from app import db as repo
-from app.ai import AIError, AIProvider
+from app.ai import AIProvider
 from app.chunking import chunk_pages
 from app.citations import UNSUPPORTED, verify_citations
 from app.config import Settings
@@ -28,20 +28,25 @@ def ingest_pdf(
     filename: str,
     data: bytes,
 ) -> DocumentInfo:
-    take(conn, f"ws:u:{workspace_id}", settings.ws_uploads)
-    take(conn, f"ip:u:{ip}", settings.ip_uploads)
+    # Validate first, so a rejected file never uses the visitor's upload quota.
     if repo.count_documents(conn, workspace_id) >= settings.max_docs:
         raise InvalidRequest(TOO_MANY_DOCS)
-
     pages = read_pdf(data, settings.max_pdf_bytes, settings.max_pages)
     chunks = chunk_pages(pages)
-    take(conn, "site:embed", settings.site_embed_calls, amount=len(chunks))
+
+    taken: list[tuple[str, int]] = []
     try:
+        for key, limit, amount in (
+            (f"ws:u:{workspace_id}", settings.ws_uploads, 1),
+            (f"ip:u:{ip}", settings.ip_uploads, 1),
+            ("site:embed", settings.site_embed_calls, len(chunks)),
+        ):
+            take(conn, key, limit, amount)
+            taken.append((key, amount))
         vectors = provider.embed([c.text for c in chunks], "document")
-    except AIError:
-        give_back(conn, "site:embed", len(chunks))
-        give_back(conn, f"ws:u:{workspace_id}")
-        give_back(conn, f"ip:u:{ip}")
+    except Exception:
+        for key, amount in taken:
+            give_back(conn, key, amount)
         raise
 
     repo.cleanup_expired(conn)

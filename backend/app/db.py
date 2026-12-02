@@ -118,6 +118,12 @@ def search_chunks(
         if not params["ids"]:
             return []
         doc_filter = " and d.id = any(%(ids)s::uuid[])"
+    # Keep scanning the vector index until enough rows pass the workspace filter
+    # (pgvector >= 0.8). Without this, other visitors' chunks can crowd ours out.
+    try:
+        conn.execute("set hnsw.iterative_scan = strict_order")
+    except psycopg.Error:
+        pass
     rows = conn.execute(
         f"select d.id, d.name, c.page, c.content, c.embedding <=> %(vec)s::vector as distance"
         f" from chunks c join documents d on d.id = c.document_id"
@@ -146,7 +152,7 @@ def get_pool() -> ConnectionPool:
         _pool = ConnectionPool(
             get_settings().database_url,
             min_size=1,
-            max_size=5,
+            max_size=10,
             # prepare_threshold=None: Supabase's pooler does not support prepared statements
             kwargs={"autocommit": True, "prepare_threshold": None},
             configure=register_vector,

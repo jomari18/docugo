@@ -6,6 +6,7 @@ from collections.abc import Iterator
 import psycopg
 from fastapi import Depends, FastAPI, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 from pydantic import BaseModel
 
 from app import db as repo
@@ -15,12 +16,13 @@ from app.limits import LIMIT_REACHED, LimitExceeded
 from app.models import Answer, DocumentInfo
 from app.pdf import PdfError
 from app.services import InvalidRequest, ask_question, ingest_pdf
-from app.workspace import client_ip, safe_name, workspace_id
+from app.workspace import client_ip, require_proxy, safe_name, workspace_id
 
 AI_BUSY = "The AI service is busy. Please try again."
+SERVER_BUSY = "DocuGo is busy right now. Please try again in a moment."
 log = logging.getLogger("docugo")
 
-app = FastAPI(title="DocuGo API")
+app = FastAPI(title="DocuGo API", dependencies=[Depends(require_proxy)])
 
 
 def get_conn() -> Iterator[psycopg.Connection]:
@@ -49,6 +51,12 @@ def _ai_failed(_: Request, exc: Exception) -> JSONResponse:
     return _error(502, AI_BUSY)
 
 
+@app.exception_handler(PoolTimeout)
+def _db_busy(_: Request, __: Exception) -> JSONResponse:
+    log.warning("database pool timeout")
+    return _error(503, SERVER_BUSY)
+
+
 class AskBody(BaseModel):
     question: str
     document_ids: list[str] | None = None
@@ -67,7 +75,7 @@ def documents(
 
 
 @app.post("/api/documents", status_code=201)
-async def upload(
+def upload(
     file: UploadFile,
     request: Request,
     ws: str = Depends(workspace_id),
@@ -75,7 +83,9 @@ async def upload(
     provider: AIProvider = Depends(get_provider),
     settings: Settings = Depends(get_settings),
 ) -> DocumentInfo:
-    data = await file.read(settings.max_pdf_bytes + 1)
+    # A plain (sync) route runs in a worker thread, so parsing and Gemini calls
+    # never block other requests.
+    data = file.file.read(settings.max_pdf_bytes + 1)
     return ingest_pdf(
         conn, provider, settings, ws, client_ip(request), safe_name(file.filename), data
     )

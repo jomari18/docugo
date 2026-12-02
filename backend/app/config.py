@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # Secrets: set by Jomari in Render and in backend/.env (never committed)
     gemini_api_key: str = ""
     database_url: str = ""
+    # Shared with Netlify (API_SIGNATURE_TOKEN). When set, only signed proxy requests are served.
+    proxy_secret: str = ""
 
     # Models (check the Gemini docs for current free-tier IDs)
     answer_model: str = "gemini-3.5-flash-lite"
@@ -37,7 +39,7 @@ class Settings(BaseSettings):
     site_questions: int = 400
     site_embed_calls: int = 3000
 
-    @field_validator("gemini_api_key", "database_url", mode="before")
+    @field_validator("gemini_api_key", "database_url", "proxy_secret", mode="before")
     @classmethod
     def _trim(cls, value: str) -> str:
         # Pasting into dashboards often adds a space or newline; trim it.

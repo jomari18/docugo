@@ -4,7 +4,8 @@ import os
 import re
 import uuid
 
-from fastapi import Depends, Request, Response
+import jwt
+from fastapi import Depends, HTTPException, Request, Response
 
 from app.config import Settings, get_settings
 
@@ -32,13 +33,26 @@ def workspace_id(
 
 
 def client_ip(request: Request) -> str:
-    netlify_ip = request.headers.get("x-nf-client-connection-ip")
-    if netlify_ip:
-        return netlify_ip.strip()
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Headers can be faked by anyone calling the API directly, so we only trust
+    # Netlify's client-IP header when the request carried a valid proxy signature.
+    if getattr(request.state, "trusted_proxy", False):
+        netlify_ip = request.headers.get("x-nf-client-connection-ip")
+        if netlify_ip:
+            return netlify_ip.strip()
     return request.client.host if request.client else "unknown"
+
+
+def require_proxy(request: Request, settings: Settings = Depends(get_settings)) -> None:
+    """When PROXY_SECRET is set, only serve requests that Netlify signed (X-Nf-Sign JWT)."""
+    request.state.trusted_proxy = False
+    if not settings.proxy_secret or request.url.path == "/api/health":
+        return
+    token = request.headers.get("x-nf-sign", "")
+    try:
+        jwt.decode(token, settings.proxy_secret, algorithms=["HS256"], issuer="netlify")
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=403, detail="Forbidden") from exc
+    request.state.trusted_proxy = True
 
 
 def safe_name(filename: str | None) -> str:

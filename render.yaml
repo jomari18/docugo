@@ -18,3 +18,5 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      - key: PROXY_SECRET
+        sync: false

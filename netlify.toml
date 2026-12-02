@@ -13,3 +13,6 @@
   to = "https://docugo-api.onrender.com/api/:splat"
   status = 200
   force = true
+  # Netlify signs each proxied request (X-Nf-Sign JWT) with the API_SIGNATURE_TOKEN
+  # env var; the API rejects requests that aren't signed.
+  signed = "API_SIGNATURE_TOKEN"

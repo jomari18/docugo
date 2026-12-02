@@ -58,3 +58,18 @@ def test_excerpt_ids_ordered(db):
     assert [e.excerpt_id for e in found] == ["E1", "E2", "E3"]
     assert found[0].text == "beta two"
     assert [e.distance for e in found] == sorted(e.distance for e in found)
+
+
+def test_document_filter_survives_hnsw_post_filtering(db):
+    # Many close chunks in another workspace, one farther chunk in ours.
+    target = fake_vector("query text")
+    from app.models import Chunk
+
+    near = [[v + 0.0001 * i for v in target] for i in range(80)]
+    chunks_b = [Chunk(page=1, index=i, text=f"other {i}") for i in range(80)]
+    repo.create_document(db, WS_B, "b.pdf", 1, False, chunks_b, near)
+    mine = add_doc(db, WS_A, texts=("my own far text",))
+    db.execute("set hnsw.ef_search = 10")
+    db.execute("set enable_seqscan = off")
+    found = repo.search_chunks(db, WS_A, target, None, 6)
+    assert [e.document_id for e in found] == [mine.id]

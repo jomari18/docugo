@@ -40,3 +40,15 @@ describe("api client", () => {
     expect(init.credentials).toBe("same-origin");
   });
 });
+
+describe("api client timeouts", () => {
+  it("shows the AI-busy message when the proxy times out with a non-JSON 504", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("<html>Gateway Timeout</html>", { status: 504 })),
+    );
+    const err = await ask("slow question?", null).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.message).toBe("The AI service is busy. Please try again.");
+  });
+});

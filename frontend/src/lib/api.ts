@@ -23,6 +23,7 @@ export class ApiError extends Error {
 }
 
 const NETWORK_ERROR = "Can't reach the server. Please try again.";
+const AI_BUSY = "The AI service is busy. Please try again.";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
@@ -37,7 +38,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       const body = await res.json();
       if (typeof body?.detail === "string") message = body.detail;
     } catch {
-      // not JSON (e.g. the server is still waking up)
+      // Not JSON: the proxy gave up waiting (502/504) or the server is waking up.
+      if (res.status === 502 || res.status === 504) message = AI_BUSY;
     }
     throw new ApiError(res.status, message);
   }
