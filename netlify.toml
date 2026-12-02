@@ -1,0 +1,15 @@
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Send API calls to the Python server on Render. Same-origin for the browser,
+# so the private workspace cookie works.
+[[redirects]]
+  from = "/api/*"
+  to = "https://docugo-api.onrender.com/api/:splat"
+  status = 200
+  force = true
