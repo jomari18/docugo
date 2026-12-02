@@ -5,8 +5,9 @@ import psycopg
 from app import db as repo
 from app.ai import AIProvider
 from app.chunking import chunk_pages
-from app.citations import UNSUPPORTED, verify_citations
+from app.citations import verify_citations
 from app.config import Settings
+from app.language import refusal_message
 from app.limits import give_back, take
 from app.models import Answer, DocumentInfo
 from app.pdf import read_pdf
@@ -80,11 +81,15 @@ def ask_question(
         vector = provider.embed([question], "query")[0]
         excerpts = repo.search_chunks(conn, workspace_id, vector, document_ids, settings.top_k)
         if not excerpts or excerpts[0].distance > settings.refuse_distance:
-            return Answer(UNSUPPORTED, True, [])
+            return Answer(refusal_message(question), True, [])
         raw = provider.answer(question, excerpts)
     except Exception:
         # Don't charge the visitor for our failure or for a limit they just hit.
         for key in taken:
             give_back(conn, key)
         raise
-    return verify_citations(raw, excerpts)
+    answer = verify_citations(raw, excerpts)
+    if answer.refused:
+        # Use a fixed message in the question's language (the model sometimes mixes languages).
+        return Answer(refusal_message(question), True, [])
+    return answer
