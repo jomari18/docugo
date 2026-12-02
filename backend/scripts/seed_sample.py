@@ -6,6 +6,7 @@ Run from backend/:  python scripts/seed_sample.py sample/<file>.pdf [--replace]
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -34,7 +35,14 @@ def main() -> None:
     # The sample may be longer than the 50-page upload limit; it is ours, not a visitor's.
     pages = read_pdf(args.pdf.read_bytes(), max_bytes=50_000_000, max_pages=500)
     chunks = chunk_pages(pages)
-    vectors = GeminiProvider(settings).embed([c.text for c in chunks], "document")
+    provider = GeminiProvider(settings)
+    vectors: list[list[float]] = []
+    texts = [c.text for c in chunks]
+    for i in range(0, len(texts), 90):  # free tier: 100 embeddings per minute
+        if i:
+            time.sleep(62)
+        vectors.extend(provider.embed(texts[i : i + 90], "document"))
+        print(f"embedded {len(vectors)}/{len(texts)}", flush=True)
 
     with psycopg.connect(settings.database_url, autocommit=True, prepare_threshold=None) as conn:
         register_vector(conn)

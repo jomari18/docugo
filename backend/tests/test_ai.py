@@ -63,3 +63,49 @@ def test_answer_raises_when_all_models_fail():
     p, fake = _provider_with({"primary", "backup"})
     with pytest.raises(AIError):
         p.answer("q", [])
+
+
+class _RateLimitedEmbed:
+    def __init__(self, fail_times):
+        self.fail_times = fail_times
+        self.calls = 0
+
+    def embed_content(self, model, contents, config):
+        self.calls += 1
+        if self.calls <= self.fail_times:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. Please retry in 1.5s.")
+
+        class E:
+            def __init__(self):
+                self.values = [3.0, 4.0]
+
+        class R:
+            embeddings = [E() for _ in contents]
+
+        return R()
+
+
+def _embed_provider(fail_times, monkeypatch):
+    from app import ai
+    from app.config import Settings
+
+    slept = []
+    monkeypatch.setattr(ai.time, "sleep", lambda s: slept.append(s))
+    p = GeminiProvider(Settings(gemini_api_key="x"))
+    fake = _RateLimitedEmbed(fail_times)
+    p.client = type("C", (), {"models": fake})()
+    return p, fake, slept
+
+
+def test_embed_retries_after_rate_limit(monkeypatch):
+    p, fake, slept = _embed_provider(1, monkeypatch)
+    assert p.embed(["a"], "query") == [[0.6, 0.8]]
+    assert fake.calls == 2
+    assert slept and slept[0] >= 1.5
+
+
+def test_embed_gives_up_after_three_rate_limits(monkeypatch):
+    p, fake, _ = _embed_provider(10, monkeypatch)
+    with pytest.raises(AIError):
+        p.embed(["a"], "query")
+    assert fake.calls == 3

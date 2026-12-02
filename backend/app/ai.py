@@ -3,6 +3,8 @@ so tests can use a fake provider and never call the real API."""
 
 import json
 import math
+import re
+import time
 from typing import Literal, Protocol
 
 from google import genai
@@ -13,7 +15,8 @@ from app.models import Excerpt, RawAnswer, RawCitation
 from app.prompt import ANSWER_SCHEMA, SYSTEM_PROMPT, build_user_prompt
 
 EmbedKind = Literal["document", "query"]
-EMBED_BATCH = 100
+EMBED_BATCH = 90  # free tier: 100 embedding requests per minute
+EMBED_ATTEMPTS = 3
 TIMEOUT_MS = 30_000
 # Models that accept the fastest "minimal" thinking level; others get "low".
 MINIMAL_THINKING_MODELS = {"gemini-3.5-flash-lite", "gemini-3.6-flash"}
@@ -46,19 +49,29 @@ class GeminiProvider:
     def embed(self, texts: list[str], kind: EmbedKind) -> list[list[float]]:
         task = "RETRIEVAL_DOCUMENT" if kind == "document" else "RETRIEVAL_QUERY"
         vectors: list[list[float]] = []
-        try:
-            for i in range(0, len(texts), EMBED_BATCH):
+        for i in range(0, len(texts), EMBED_BATCH):
+            vectors.extend(self._embed_batch(texts[i : i + EMBED_BATCH], task))
+        return vectors
+
+    def _embed_batch(self, batch: list[str], task: str) -> list[list[float]]:
+        """Embed one batch. If Gemini says "too many requests" (429), wait and retry."""
+        for attempt in range(1, EMBED_ATTEMPTS + 1):
+            try:
                 result = self.client.models.embed_content(
                     model=self.settings.embed_model,
-                    contents=texts[i : i + EMBED_BATCH],
+                    contents=batch,
                     config=types.EmbedContentConfig(
                         task_type=task, output_dimensionality=self.settings.embed_dim
                     ),
                 )
-                vectors.extend(_unit(list(e.values)) for e in result.embeddings)
-        except Exception as exc:
-            raise AIError(str(exc)) from exc
-        return vectors
+                return [_unit(list(e.values)) for e in result.embeddings]
+            except Exception as exc:
+                message = str(exc)
+                if "429" not in message or attempt == EMBED_ATTEMPTS:
+                    raise AIError(message) from exc
+                wait = re.search(r"retry in ([\d.]+)s", message)
+                time.sleep(float(wait.group(1)) + 1 if wait else 15)
+        raise AIError("embedding failed")  # unreachable
 
     def answer(self, question: str, excerpts: list[Excerpt]) -> RawAnswer:
         """Try the main model; if Gemini is busy or fails, try the fallback model once."""
