@@ -18,7 +18,7 @@ EmbedKind = Literal["document", "query"]
 EMBED_BATCH = 90  # free tier: 100 embedding requests per minute
 EMBED_ATTEMPTS = 3
 TIMEOUT_MS = 30_000  # scripts (seeding, eval)
-LIVE_TIMEOUT_MS = 9_000  # live requests must finish before Netlify's ~26 s proxy limit
+LIVE_TIMEOUT_MS = 10_000  # Gemini minimum; keeps live requests under Netlify's ~26 s proxy limit
 # Models that accept the fastest "minimal" thinking level; others get "low".
 MINIMAL_THINKING_MODELS = {"gemini-3.5-flash-lite", "gemini-3.6-flash"}
 

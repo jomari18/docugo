@@ -123,3 +123,10 @@ def test_impatient_embed_fails_fast_without_sleeping(monkeypatch):
     with pytest.raises(AIError):
         p.embed(["a"], "query")
     assert fake.calls == 1 and slept == []
+
+
+def test_live_timeout_meets_gemini_minimum():
+    # Gemini rejects deadlines under 10 s with 400 INVALID_ARGUMENT.
+    from app.ai import LIVE_TIMEOUT_MS
+
+    assert LIVE_TIMEOUT_MS >= 10_000
