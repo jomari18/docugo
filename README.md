@@ -53,7 +53,7 @@ There are 34 questions against the sample document: 22 in English, 6 in Taglish,
 - **Backend:** Python 3.12, FastAPI, Pydantic, pypdf, google-genai, psycopg 3, pgvector
 - **Database:** Supabase Postgres (vector, pg_cron)
 - **Frontend:** Next.js (static export), TypeScript, Tailwind CSS
-- **Quality:** pytest (59 tests, including a real pgvector database in CI), Vitest, ruff, ESLint, GitHub Actions
+- **Quality:** pytest (71 tests, including a real pgvector database in CI), Vitest (7 tests), ruff, ESLint, GitHub Actions
 - **Hosting:** Render (API), Netlify (frontend)
 
 ## Run it locally
